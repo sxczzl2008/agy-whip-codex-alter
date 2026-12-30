@@ -284,23 +284,34 @@ async function checkWorktree(job, location) {
 
 async function removeRegistered(job, location, entry, force, internal, unchanged) {
   // 只注销目标条目。既不 prune 其他任务，也不使用能绕过锁的双重 --force。
+  let removeError;
   try {
     await git(job.originRepoRoot, ["worktree", "remove", ...(force ? ["--force"] : []), entry.path]);
   } catch (error) {
-    if (!location.missing) {
-      // Git for Windows 可能先删除目标再留下内部 Junction，此时只移除已检查的链接和空目录。
-      if (process.platform !== "win32" || !internal.size || await registration(job, location) || !await unchanged()) throw error;
+    if (!location.missing) removeError = error;
+    // 已缺失的目录以 Git 复查结果为准。
+  }
+  if (!location.missing && process.platform === "win32" && internal?.size &&
+      (removeError || await lstatIfPresent(location.path))) {
+    // Git for Windows 可能先删除目标再留下内部 Junction（退出码可能为 0 或非 0），此时只移除已检查的链接和空目录。
+    if (await registration(job, location) || !await unchanged()) {
+      if (removeError) throw removeError;
+    } else {
       const dirs = new Set([location.path]);
       for (const link of internal) {
         const parent = path.dirname(link);
         if (!await lstatIfPresent(parent)) continue;
-        if (!samePath(await fs.realpath(parent), parent)) throw error;
+        if (!samePath(await fs.realpath(parent), parent)) {
+          if (removeError) throw removeError;
+          return result(job, "GIT_FAILED");
+        }
         if ((await lstatIfPresent(link))?.isSymbolicLink()) await fs.unlink(link);
         for (let dir = parent; !dirs.has(dir); dir = path.dirname(dir)) dirs.add(dir);
       }
       for (const dir of [...dirs].sort((a, b) => b.length - a.length)) await fs.rmdir(dir);
     }
-    // 已缺失的目录以 Git 复查结果为准。
+  } else if (removeError) {
+    throw removeError;
   }
   if (await registration(job, location)) return result(job, "STILL_REGISTERED");
   if (await lstatIfPresent(location.path)) return result(job, "GIT_FAILED");
