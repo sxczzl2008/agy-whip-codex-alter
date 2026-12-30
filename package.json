@@ -1,20 +1,24 @@
 {
-  "name": "codex-overseer",
+  "name": "agy-whip-codex-alter",
   "version": "1.5.8",
   "license": "MIT",
   "type": "module",
+  "upstreamRepository": "kingrichsound/agy-whip-codex",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kingrichsound/agy-whip-codex.git"
+    "url": "https://github.com/sxczzl2008/agy-whip-codex-alter.git"
   },
-  "homepage": "https://github.com/kingrichsound/agy-whip-codex#readme",
+  "homepage": "https://github.com/sxczzl2008/agy-whip-codex-alter#readme",
   "bugs": {
-    "url": "https://github.com/kingrichsound/agy-whip-codex/issues"
+    "url": "https://github.com/sxczzl2008/agy-whip-codex-alter/issues"
   },
   "engines": {
     "node": ">=20"
   },
   "scripts": {
+    "test": "node --test",
+    "sync:plugin": "node scripts/sync-plugin.mjs",
+    "check:privacy": "node scripts/check-privacy.mjs",
     "build:ui": "node scripts/build-ui.mjs"
   },
   "dependencies": {

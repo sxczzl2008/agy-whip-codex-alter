@@ -87,3 +87,9 @@ pane.
 4. **Bounded Whip Loop.** If verification finds bugs, missing edge cases, or failing tests, call `codex_whip(job_id, session_id, prompt)` with concrete evidence (exact file/line issues, error output, acceptance criteria). Use the completion waiter for each round that runs in the background.
    - **Stop-loss**: At most **2–3 rework rounds** (`whip_count <= 3`). If still stuck after 3 rounds, stop whipping and either take over directly or report the blocker to the user.
 5. **Handoff**: Summarize what changed, how many whip rounds were used, and your verification results.
+
+## Alter Edition Notes
+
+- **Headless MCP Mode (`--headless`)**: Running `node src/server.mjs --headless --data-dir <dir>` exposes only the core dispatch, status, trace, abort, worktree cleanup, and blackboard MCP tools (omitting Antigravity UI resources and `app_*` tools) so standard MCP hosts such as Cline can share the same `--data-dir`.
+- **Extended Quota Metadata**: `rate-limits.json` and the sidebar tooltip additionally preserve non-PII `planType`, `credits.balance`, and `resetCredits` when reported by `codex app-server`.
+- **Selective Headless MCP Suppression**: Set `CODEX_OVERSEER_DISABLE_MCP_SERVERS` (comma/whitespace-separated server names) to selectively pass `-c mcp_servers.<name>.enabled=false` only for entries present in `~/.codex/config.toml`.

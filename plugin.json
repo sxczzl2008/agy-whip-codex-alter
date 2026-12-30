@@ -1,15 +1,15 @@
 {
-  "name": "codex-overseer",
-  "displayName": "Codex 监工",
+  "name": "codex-overseer-alter",
+  "displayName": "Codex 监工 (Alter)",
   "version": "1.5.8",
-  "description": "Run parallel Codex jobs with optional Git worktrees, event-driven waits, and a conversation-scoped blackboard in the sidebar.",
+  "description": "基于 agy-whip-codex (v1.5.8) 的定制增强版：在保留独立 Runner、速度档位、额度条、并行 Git Worktree 与协作黑板的基础上，增强 Windows Codex Desktop 自动探测、按环境变量按需屏蔽无头冲突 MCP、标准 MCP 无头模式（--headless）、扩展额度元数据及 Git for Windows 2.56 Worktree 清理兼容修复。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "打开 Codex 监工侧边栏查看模型设置和任务状态",
     "让 Codex 实现这个需求，完成后由你审查 git diff 并跑测试验收",
     "派只读模式的 Codex 对当前改动做一次深度 Code Review"
   ],
-  "author": "kingrichsound",
-  "homepage": "https://github.com/kingrichsound/agy-whip-codex",
-  "repository": "https://github.com/kingrichsound/agy-whip-codex"
+  "author": "sxczzl2008 (based on kingrichsound/agy-whip-codex)",
+  "homepage": "https://github.com/sxczzl2008/agy-whip-codex-alter",
+  "repository": "https://github.com/sxczzl2008/agy-whip-codex-alter"
 }
