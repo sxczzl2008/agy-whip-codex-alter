@@ -184,7 +184,7 @@ const TRANSIENT_SIGNAL_ERRORS = new Set(["ENOENT", ...TRANSIENT_FILE_ERRORS]);
 const SIGNAL_WRITE_RETRY_ERRORS = new Set([...TRANSIENT_FILE_ERRORS, "EINTR", "EAGAIN", "EMFILE", "ENFILE"]);
 const FILE_WAIT = new Int32Array(new SharedArrayBuffer(4));
 const activeLocks = new Set();
-const RATE_LIMITS_FIELDS = ["primary", "secondary", "credits"];
+const RATE_LIMITS_FIELDS = ["primary", "secondary", "credits", "meta"];
 const RATE_LIMITS_LOCK_WAIT_MS = 500;
 
 function loadJson(filePath, fallback) {

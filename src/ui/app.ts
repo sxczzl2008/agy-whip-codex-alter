@@ -175,6 +175,9 @@ interface Snapshot {
     status: "unknown" | "available" | "stale" | "unsupported";
     primary?: QuotaWindow | null;
     secondary?: QuotaWindow | null;
+    planType?: string | null;
+    credits?: { hasCredits: boolean; unlimited: boolean; balance?: number | null } | null;
+    resetCredits?: { availableCount: number; earliestExpiresAt?: number | null } | null;
   };
   update?: UpdateView;
   engine: {
@@ -959,6 +962,15 @@ function renderQuota(quota?: Snapshot["quota"]) {
     const resetClock = tone === " critical" && resetTime ? ` · ${resetTime.toTimeString().slice(0, 5)}重置` : "";
     return [`<span class="quota-window${tone}">${label} ${remainingPercent}%${resetClock}<span class="quota-bar" aria-hidden="true"><span class="quota-fill" style="width:${remainingPercent}%"></span></span></span>`];
   });
+  const extras: string[] = [];
+  if (quota?.planType) extras.push(`方案 ${quota.planType}`);
+  if (quota?.credits?.unlimited) extras.push("Credits 无限");
+  else if (typeof quota?.credits?.balance === "number") extras.push(`Credits ${quota.credits.balance.toLocaleString()}`);
+  if (quota?.resetCredits?.availableCount) {
+    const exp = quota.resetCredits.earliestExpiresAt ? ` (到期 ${new Date(quota.resetCredits.earliestExpiresAt * 1000).toLocaleString()})` : "";
+    extras.push(`免费重置券 ×${quota.resetCredits.availableCount}${exp}`);
+  }
+  if (extras.length) tooltip.push(extras.join(" · "));
   const html = parts.join("") || (quota?.status === "unsupported" ? "额度不可用" : "额度 --");
   if (buttonMarkup.get(el.quotaStrip) !== html) {
     el.quotaStrip.innerHTML = html;

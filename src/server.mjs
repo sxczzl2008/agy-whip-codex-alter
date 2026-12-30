@@ -43,6 +43,8 @@ function parseArg(flag) {
   return eq ? eq.slice(prefix.length) : undefined;
 }
 
+const HEADLESS = process.argv.includes("--headless");
+
 const INSTANCE_ID = `inst_${process.pid}_${crypto.randomBytes(8).toString("hex")}`;
 const store = createJobStore({
   dataDir: parseArg("--data-dir") ||
@@ -59,7 +61,7 @@ const updateChecker = createUpdateChecker({
   dataDir: DATA_DIR,
   instanceId: INSTANCE_ID,
   currentVersion: VERSION,
-  repoSlug: parseGithubRepoSlug(PKG_MANIFEST.repository?.url),
+  repoSlug: parseGithubRepoSlug(PKG_MANIFEST.upstreamRepository || PKG_MANIFEST.repository?.url),
 });
 const QUOTA_REFRESH_INTERVAL_MS = 5 * 60_000;
 const QUOTA_UNSUPPORTED_RECHECK_MS = 30 * 60_000;
@@ -564,7 +566,9 @@ function formatJobReplyForModel(job, extraNote = "") {
       }
     }
     lines.push(
-      "\n任务仍在后台执行。请用 run_command 异步运行以下命令，收到完成通知后调用一次 codex_status。",
+      HEADLESS
+        ? "\n任务仍在后台执行。请运行以下命令等待完成信号，退出后调用一次 codex_status。"
+        : "\n任务仍在后台执行。请用 run_command 异步运行以下命令，收到完成通知后调用一次 codex_status。",
       `node ${quoteWaitArg(script)} --data-dir ${quoteWaitArg(DATA_DIR)} --job ${quoteWaitArg(job.jobId)} --whip ${job.whipCount}` +
         (keepaliveUntil ? ` --keepalive-until ${keepaliveUntil}` : "")
     );
@@ -584,6 +588,7 @@ const server = new McpServer({
   version: VERSION,
 });
 
+if (!HEADLESS) {
 server.registerResource(
   "codex-monitor-ui",
   APP_URI,
@@ -659,6 +664,7 @@ server.registerTool(
     };
   }
 );
+}
 
 server.registerTool(
   "codex_dispatch",
@@ -1139,6 +1145,7 @@ server.registerTool("board_clear", {
 });
 
 // ================= App-only hidden tools =================
+if (!HEADLESS) {
 const APP_ONLY_META = { ui: { visibility: ["app"] } };
 const SCOPE_ENUM = z.enum(["session", "all"]);
 const APP_SNAPSHOT_SELECTION = {
@@ -1480,6 +1487,7 @@ server.registerTool(
     return { content: [{ type: "text", text: "cleared" }], structuredContent: snap };
   }
 );
+}
 
 const shutdown = (reason) => {
   try {

@@ -303,13 +303,102 @@ async function launchSpec(command, args, executable) {
   return { command, args, sourceKey };
 }
 
+function readCodexConfigText(codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex")) {
+  const configPath = path.join(codexHome, "config.toml");
+  try {
+    return fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : "";
+  } catch {
+    return "";
+  }
+}
+
+function isValidCodexDesktopBinary(candidate) {
+  if (!candidate || typeof candidate !== "string") return false;
+  try {
+    const stat = fs.statSync(candidate);
+    return stat.isFile() && stat.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+function findLocalCodexDesktopBinary({
+  platform = process.platform,
+  configText,
+  localAppData = process.env.LOCALAPPDATA,
+  codexHome = process.env.CODEX_HOME || path.join(os.homedir(), ".codex"),
+} = {}) {
+  if (platform !== "win32") return null;
+
+  if (configText === undefined) configText = readCodexConfigText(codexHome);
+  const singleQuoted = configText.match(/CODEX_CLI_PATH\s*=\s*'([^']+)'/);
+  const doubleQuoted = configText.match(/CODEX_CLI_PATH\s*=\s*"([^"]+)"/);
+  const configured = singleQuoted ? singleQuoted[1] : doubleQuoted ? doubleQuoted[1].replace(/\\\\/g, "\\") : null;
+  if (isValidCodexDesktopBinary(configured)) return configured;
+
+  if (localAppData) {
+    const binRoot = path.join(localAppData, "OpenAI", "Codex", "bin");
+    let entries = [];
+    try {
+      entries = fs.readdirSync(binRoot, { withFileTypes: true });
+    } catch (error) {
+      if (!["ENOENT", "EACCES", "EPERM"].includes(error.code)) throw error;
+    }
+    const companions = ["codex-code-mode-host.exe", "codex-command-runner.exe"];
+    const candidates = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const dir = path.join(binRoot, entry.name);
+      const binary = path.join(dir, "codex.exe");
+      if (!isValidCodexDesktopBinary(binary)) continue;
+      const companionScore = companions.filter((name) =>
+        fs.statSync(path.join(dir, name), { throwIfNoEntry: false })?.isFile()
+      ).length;
+      candidates.push({ binary, mtimeMs: fs.statSync(binary).mtimeMs, companionScore });
+    }
+    if (candidates.length) {
+      // Anchor the tie window to the newest binary so overlapping pairs cannot chain.
+      candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      const newest = candidates[0].mtimeMs;
+      return candidates.filter((c) => newest - c.mtimeMs <= 2000)
+        .sort((a, b) => b.companionScore - a.companionScore)[0].binary;
+    }
+  }
+
+  const fallback = path.join(codexHome, "plugins", ".plugin-appserver", "codex.exe");
+  return isValidCodexDesktopBinary(fallback) ? fallback : null;
+}
+
+function parseDisabledMcpServersEnv(raw = process.env.CODEX_OVERSEER_DISABLE_MCP_SERVERS) {
+  const names = (raw ?? "").trim().split(/[\s,;]+/);
+  return [...new Set(names.filter((name) => /^[A-Za-z0-9_.-]+$/.test(name)))];
+}
+
+function buildAppServerArgs({
+  configText = readCodexConfigText(),
+  disableMcpEnv = process.env.CODEX_OVERSEER_DISABLE_MCP_SERVERS,
+} = {}) {
+  const args = ["app-server", "--stdio", "-c", "notify=[]"];
+  for (const name of parseDisabledMcpServersEnv(disableMcpEnv)) {
+    const escaped = name.replaceAll(".", "\\.");
+    const section = new RegExp(`^\\s*\\[mcp_servers\\.(?:${escaped}|"${escaped}"|'${escaped}')\\]`, "m");
+    if (section.test(configText)) {
+      args.push("-c", `mcp_servers.${name}.enabled=false`);
+    }
+  }
+  return args;
+}
+
 async function resolveCodexLaunchSpec() {
-  const args = ["app-server", "--stdio"];
+  const configText = readCodexConfigText();
+  const args = buildAppServerArgs({ configText });
   const override = process.env.CODEX_BINARY_PATH;
   if (override && (await isRegularFile(override))) {
     const executable = path.resolve(override);
     return launchSpec(executable, args, executable);
   }
+  const localDesktop = findLocalCodexDesktopBinary({ configText });
+  if (localDesktop) return launchSpec(localDesktop, args, localDesktop);
   const winApp = await findLatestWindowsAppCodex();
   if (winApp) return launchSpec(winApp, args, winApp);
   if (process.platform === "win32") {
@@ -318,7 +407,7 @@ async function resolveCodexLaunchSpec() {
     if (codexJs && (await isRegularFile(codexJs))) {
       return launchSpec(process.execPath, [codexJs, ...args], codexJs);
     }
-    return launchSpec("cmd.exe", ["/d", "/s", "/c", "codex app-server --stdio"], await findPathCodex());
+    return launchSpec("cmd.exe", ["/d", "/s", "/c", ["codex", ...args].join(" ")], await findPathCodex());
   }
   return launchSpec("codex", args, await findPathCodex());
 }
@@ -1489,6 +1578,7 @@ class CodexAppServerClient {
 export {
   gitEnvironment, runGit, worktreeGit, prepareWorktree, parsePorcelainZ, collectGitInfo,
   parseAppxVersion, compareAppxVersions, isRegularFile, pickNewestCodexBinary,
+  parseDisabledMcpServersEnv, buildAppServerArgs, isValidCodexDesktopBinary, findLocalCodexDesktopBinary,
   queryRegisteredWindowsAppCodex, scanWindowsAppsDirectoryCodex, findLatestWindowsAppCodex, resolveCodexLaunchSpec,
   killProcessTree, killProcessTreeSync, describeThreadItem, threadConfig, threadDeveloperInstructions, buildSandboxPolicy,
   parseListedModels, parseTomlConfigServiceTier, readLocalConfigServiceTier, CodexAppServerClient, truncateDiffText, sliceTailSurrogateSafe,
